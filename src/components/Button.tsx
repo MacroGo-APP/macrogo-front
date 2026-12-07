@@ -27,9 +27,10 @@ type SwitchButtonProps = {
   lastlabel?: string;
   value?: boolean; 
   onValueChange?: (newValue: boolean) => void;
+  disabled?: boolean;
 }
 
-export function SwitchButton({ label, lastlabel, value = false, onValueChange }: SwitchButtonProps) {
+export function SwitchButton({ label, lastlabel, value = false, onValueChange, disabled = false }: SwitchButtonProps) {
 
   return (
     <View className="flex-row items-center gap-3">
@@ -37,6 +38,7 @@ export function SwitchButton({ label, lastlabel, value = false, onValueChange }:
       <Switch 
         value={value} 
         onValueChange={onValueChange} 
+        disabled={disabled}
         thumbColor={value ? "#2C6BCA" : "#B2B2B2"} 
         trackColor={{ false: "#B2B2B2", true: "#2C6BCA"}}
       />

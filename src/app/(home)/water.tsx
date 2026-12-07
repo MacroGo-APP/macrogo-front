@@ -26,6 +26,7 @@ export default function Water() {
   const [currentWater, setCurrentWater] = useState(0); 
   const [goalWater, setGoalWater] = useState(2500); 
   const [personCup, setPersonCup] = useState(0); 
+  const [mode, setMode] = useState<'add' | 'remove'>('add');
   const [openCustom, setOpenCustom] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [openPersonCup, setOpenPersonCup] = useState(false);
@@ -41,7 +42,6 @@ export default function Water() {
       
       setIsActive(setupRes.data.is_active);
       if (setupRes.data.is_active) {
-          setGoalWater(setupRes.data.goal || 2500);
           setPersonCup(setupRes.data.person_cup || 0);
       }
 
@@ -50,6 +50,8 @@ export default function Water() {
       });
       
       setCurrentWater(intakeRes.data.amount || 0);
+      // Meta do dia (dias passados mantêm a meta que tinham na época)
+      setGoalWater(intakeRes.data.goal || setupRes.data.goal || 2500);
 
     } catch (error) {
       console.log("Erro ao carregar dados de água:", error);
@@ -64,30 +66,42 @@ export default function Water() {
     }, [selectedDate]) 
   );
 
-  const handleAddWater = async (amount: number) => {
+  // amount > 0 adiciona, amount < 0 remove (nunca abaixo de zero)
+  const handleChangeWater = async (amount: number) => {
+    let delta = amount;
+    if (delta < 0) {
+      if (currentWater <= 0) {
+        Alert.alert("Nada para remover", "Você ainda não registrou água neste dia.");
+        return;
+      }
+      delta = -Math.min(-delta, currentWater);
+    }
+    const previous = currentWater;
     try {
       const userId = await AsyncStorage.getItem('userId');
       const dateStr = selectedDate.format('YYYY-MM-DD');
 
-      setCurrentWater(prev => prev + amount);
+      setCurrentWater(previous + delta);
 
-      await axios.post(`${API_URL}/api/hydra/intake/`, {
+      const res = await axios.post(`${API_URL}/api/hydra/intake/`, {
         user_id: userId,
         date: dateStr,
-        amount: amount
+        amount: delta
       });
-      
+      if (typeof res.data?.total === 'number') setCurrentWater(res.data.total);
     } catch (error) {
-      Alert.alert("Erro", "Falha ao adicionar água. Verifique sua conexão.");
-      setCurrentWater(prev => prev - amount);
+      Alert.alert("Erro", "Falha ao atualizar a água. Verifique sua conexão.");
+      setCurrentWater(previous);
     }
   };
+
+  const applyAmount = (ml: number) => handleChangeWater(mode === 'add' ? ml : -ml);
 
   const handleSavePersonCup = async () => {
     const val = parseInt(personCupInput);
     if (!val || val <= 0) return;
     setPersonCup(val);
-    handleAddWater(val);
+    applyAmount(val);
     setOpenPersonCup(false);
     setPersonCupInput('');
   }
@@ -121,6 +135,8 @@ export default function Water() {
   }
 
   const litersDisplay = (currentWater / 1000).toFixed(2);
+  const isToday = selectedDate.isSame(new Date(), 'day');
+  const removing = mode === 'remove';
 
   return (
     <KeyboardAvoidingView
@@ -146,7 +162,7 @@ export default function Water() {
                         <ProgressBarVertical value={currentWater} max={goalWater} color="bg-azul"/>
                         
                         <View className='justify-between flex-col w-1/2 gap-2'>
-                          <Text className='text-preto text-xl'>Hoje você bebeu:</Text>
+                          <Text className='text-preto text-xl'>{isToday ? 'Hoje você bebeu:' : 'Você bebeu:'}</Text>
                           <View className="flex-row items-end gap-2">
                                <MaterialCommunityIcons name="water" size={40} color="#2C6BCA" />
                                <Text className='text-preto text-5xl font-bold'>{litersDisplay} <Text className="text-xl font-normal">L</Text></Text>
@@ -157,35 +173,51 @@ export default function Water() {
                   </Card>
 
                   <Card direction='column' className='w-11/12 mt-4 py-4'>
-                    <Text className='font-bold text-lg text-preto mb-4'>Adicionar água</Text>
+                    <View className="flex-row bg-cinza-100 rounded-xl p-1 mb-4 self-stretch">
+                      <TouchableOpacity
+                        className={`flex-1 py-2 rounded-lg items-center ${!removing ? 'bg-azul' : ''}`}
+                        onPress={() => setMode('add')}
+                      >
+                        <Text className={`font-bold text-base ${!removing ? 'text-branco' : 'text-cinza-300'}`}>Adicionar</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        className={`flex-1 py-2 rounded-lg items-center ${removing ? 'bg-vermelho' : ''}`}
+                        onPress={() => setMode('remove')}
+                      >
+                        <Text className={`font-bold text-base ${removing ? 'text-branco' : 'text-cinza-300'}`}>Remover</Text>
+                      </TouchableOpacity>
+                    </View>
+                    {removing && (
+                      <Text className='text-cinza-200 text-sm mb-3'>Errou ao registrar? Escolha a quantidade para descontar.</Text>
+                    )}
                     
                     <View className='flex-row items-end justify-between px-2'>
                       
                       <TouchableOpacity className='items-center gap-1' onPress={() => setOpenCustom(true)}>
                         <Gota/>
-                        <View className="bg-white border-2 border-preto h-10 w-10 rounded-full items-center justify-center">
-                          <Text className='font-bold text-lg text-preto'>+</Text>
+                        <View className={`bg-white border-2 h-10 w-10 rounded-full items-center justify-center ${removing ? 'border-vermelho' : 'border-preto'}`}>
+                          <Text className={`font-bold text-lg ${removing ? 'text-vermelho' : 'text-preto'}`}>{removing ? '−' : '+'}</Text>
                         </View>
                       </TouchableOpacity>
 
-                      <TouchableOpacity className='items-center gap-1' onPress={() => handleAddWater(200)}>
+                      <TouchableOpacity className='items-center gap-1' onPress={() => applyAmount(200)}>
                         <CupSmallSvg/>
-                        <Text className='font-bold text-base text-preto'>200ml</Text>
+                        <Text className='font-bold text-base text-preto'>{removing ? '−' : ''}200ml</Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity className='items-center gap-1' onPress={() => {
-                          if (personCup > 0) handleAddWater(personCup);
+                          if (personCup > 0) applyAmount(personCup);
                           else setOpenPersonCup(true);
                       }}>
                         <CupMediumSvg/>
                         <Text className='font-bold text-base text-preto'>
-                          { personCup > 0 ? `${personCup}ml` : 'Definir' }
+                          { personCup > 0 ? `${removing ? '−' : ''}${personCup}ml` : 'Definir' }
                         </Text>
                       </TouchableOpacity>
 
-                      <TouchableOpacity className='items-center gap-1' onPress={() => handleAddWater(750)}>
+                      <TouchableOpacity className='items-center gap-1' onPress={() => applyAmount(750)}>
                         <Bottle/>
-                        <Text className='font-bold text-base text-preto'>750ml</Text>
+                        <Text className='font-bold text-base text-preto'>{removing ? '−' : ''}750ml</Text>
                       </TouchableOpacity>
 
                     </View>
@@ -195,8 +227,8 @@ export default function Water() {
                     <Pressable className="flex-1 justify-center items-center bg-preto/70" onPress={() => setOpenCustom(false)}>
                       <Pressable onPress={() => {}} style={{ width: '90%' }}>
                         <Card className="p-6 items-center">
-                          <Text className='text-preto font-bold text-xl mb-2'>Adicionar Quantidade</Text>
-                          <Text className='text-cinza-200 text-base mb-4 text-center'>Digite quantos ml você bebeu agora.</Text>
+                          <Text className='text-preto font-bold text-xl mb-2'>{removing ? 'Remover Quantidade' : 'Adicionar Quantidade'}</Text>
+                          <Text className='text-cinza-200 text-base mb-4 text-center'>{removing ? 'Digite quantos ml deseja descontar.' : 'Digite quantos ml você bebeu agora.'}</Text>
                           
                           <View className='w-full gap-4'>
                             <Input 
@@ -206,9 +238,9 @@ export default function Water() {
                               onChangeText={setCustomInput}
                               className="bg-gray-50 border border-cinza-100 text-center text-xl h-14"
                             />
-                            <Button label='Adicionar' onPress={() => {
+                            <Button label={removing ? 'Remover' : 'Adicionar'} onPress={() => {
                                const val = parseInt(customInput);
-                               if (val > 0) handleAddWater(val);
+                               if (val > 0) applyAmount(val);
                                setCustomInput('');
                                setOpenCustom(false);
                             }}/>

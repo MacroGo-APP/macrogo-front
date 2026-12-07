@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   Text, View, KeyboardAvoidingView, Platform,
-  ScrollView, Alert, ActivityIndicator, Modal, Pressable
+  ScrollView, Alert, ActivityIndicator, Modal, Pressable, RefreshControl
 } from 'react-native';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +36,8 @@ export default function Home() {
   const { selectedDate } = useDate();
   
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [isPast, setIsPast] = useState(false);
   const [showNotification, setShowNotification] = useState(false);
   const [firstModal, setFirstModal] = useState(false);
   const [inputText, setInputText] = useState('');
@@ -89,15 +91,32 @@ export default function Home() {
 
           setIsMuscleActive(!!toggles.muscle);
           setIsCardioActive(!!toggles.cardio);
+          setIsPast(!!data.is_past);
 
-      } catch (error) {
-          console.error("Erro ao carregar home:", error);
+      } catch (error: any) {
+          // Usuário não existe mais no servidor: encerra a sessão salva.
+          if (error?.response?.status === 404) {
+              await AsyncStorage.removeItem('userId');
+              router.replace('/(auth)');
+              return;
+          }
+          console.log("Erro ao carregar home:", error?.message);
       } finally {
           setLoading(false);
+          setRefreshing(false);
       }
   };
 
+  const onRefresh = () => {
+      setRefreshing(true);
+      loadHomeData();
+  };
+
   const handleToggle = async (type: string, value: boolean) => {
+      if (isPast) {
+          Alert.alert("Dia anterior", "As metas de dias que já passaram não podem ser alteradas.");
+          return;
+      }
       if (type === 'muscle') setIsMuscleActive(value);
       else setIsCardioActive(value);
 
@@ -113,7 +132,7 @@ export default function Home() {
           });
           
       } catch (error) {
-          console.error("Erro ao salvar status:", error);
+          console.log("Erro ao salvar status:", error);
           if (type === 'muscle') setIsMuscleActive(!value);
           else setIsCardioActive(!value);
       }
@@ -213,8 +232,18 @@ export default function Home() {
               showsVerticalScrollIndicator={false}
               keyboardDismissMode="on-drag" 
               keyboardShouldPersistTaps="handled"
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#2C6BCA"]} tintColor="#2C6BCA" />}
             >
               <View className="flex-col items-center gap-5 bg-branco pt-6 px-1">
+
+                {isPast && (
+                    <View className="w-11/12 flex-row items-center gap-2 bg-gray-50 border border-cinza-100 rounded-xl px-4 py-3">
+                        <FontAwesome name="lock" size={16} color="#B2B2B2" />
+                        <Text className="text-cinza-200 text-sm flex-1">
+                            Dia anterior: as metas ficam congeladas e não mudam com novas configurações.
+                        </Text>
+                    </View>
+                )}
                 
                 {(showMuscleSwitch || showCardioSwitch) && (
                     <View className='flex-row items-center justify-between w-11/12'>
@@ -224,6 +253,7 @@ export default function Home() {
                                     label='Treino' 
                                     value={isMuscleActive} 
                                     onValueChange={(val) => handleToggle('muscle', val)} 
+                                    disabled={isPast}
                                 /> 
                             </View>
                         )}
@@ -234,6 +264,7 @@ export default function Home() {
                                     label='Cárdio' 
                                     value={isCardioActive} 
                                     onValueChange={(val) => handleToggle('cardio', val)} 
+                                    disabled={isPast}
                                 />
                             </View>
                         )}
