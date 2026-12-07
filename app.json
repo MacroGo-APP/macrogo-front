@@ -6,7 +6,6 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./src/assets/app_logo.png",
-    "owner": "veraxqy",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -28,7 +27,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "blunder": "metro"
+      "bundler": "metro"
     },
     "plugins": [
       "expo-router"
@@ -36,8 +35,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "7abda4b5-e17b-4d89-becb-d919fa1af357"
+        "projectId": "434dde67-674f-4fdb-9e47-77c5e3fe8635"
       }
-    }
+    },
+    "owner": "pedro.santos.142"
   }
 }

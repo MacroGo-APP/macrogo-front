@@ -28,7 +28,10 @@ export default function Login() {
             
             try {
               console.log("Validando ID com o Backend...");
-              const response = await fetch(`${API_URL}/api/hydra/users/${userId}/`); 
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 8000); // não trava se o servidor estiver dormindo
+              const response = await fetch(`${API_URL}/api/user/${userId}/`, { signal: controller.signal });
+              clearTimeout(timer);
 
               if (response.ok) {
                 console.log("ID confirmado no banco. Indo pra Home...");
