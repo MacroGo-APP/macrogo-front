@@ -45,3 +45,13 @@ npx expo-doctor@latest
 npm start
 ```
 O primeiro comando troca todas as dependencias pelas versoes do SDK 58.
+
+## Instalacao (SDK 58) - se der erro de dependencia
+O `package.json` ja esta com as versoes do SDK 58 e o `.npmrc` ignora o conflito de peer dependency do npm.
+```bash
+rmdir /s /q node_modules
+del package-lock.json
+npm install
+npx expo install --check
+npx expo start -c
+```

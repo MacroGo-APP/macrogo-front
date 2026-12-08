@@ -1,5 +1,5 @@
 import "../../../global.css";
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import { View, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,6 +9,13 @@ import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 
 export default function LayoutTabs() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+
+  const hrefs: Record<string, string> = {
+    index: "/(home)",
+    water: "/(home)/water",
+    user: "/(home)/user",
+  };
 
   return (
     <Tabs
@@ -24,7 +31,7 @@ export default function LayoutTabs() {
           elevation: 0,
         },
       }}
-      tabBar={({ state, navigation }) => (
+      tabBar={({ state }) => (
         <View
           style={{
             paddingBottom: insets.bottom,
@@ -36,7 +43,7 @@ export default function LayoutTabs() {
 
             const onPress = () => {
               if (!isFocused) {
-                navigation.navigate(route.name);
+                router.navigate(hrefs[route.name] as any);
               }
             };
 
